@@ -1,0 +1,78 @@
+# Routing operator (Helm-free, R-DEC-3). app.py is delivered via a ConfigMap (no git clone)
+# so it is immune to GitHub anonymous rate-limits on shared NRP egress. Deploys to mfsada.
+# The ConfigMap is created from operator/app.py:
+#   kubectl -n mfsada create configmap operator-app --from-file=app.py=operator/app.py \
+#     --dry-run=client -o yaml | kubectl apply -f -
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: text-classifier-operator
+  namespace: mfsada
+  labels:
+    app: text-classifier-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: text-classifier-operator
+  template:
+    metadata:
+      labels:
+        app: text-classifier-operator
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: operator
+          image: python:3.11-slim
+          command: ["/bin/bash","-c"]
+          args:
+            - |
+              set -e
+              for n in 1 2 3 4 5; do
+                pip install -q fastapi "uvicorn[standard]" prometheus-client pydantic \
+                  scikit-learn datasets openai && break
+                echo "pip retry $n"; sleep 15; [ $n -eq 5 ] && exit 1
+              done
+              exec uvicorn app:app --host 0.0.0.0 --port 8080 --app-dir /app
+          env:
+            - {name: MIN_LABELED_EXAMPLES, value: "500"}
+            - {name: LLM_TYPICAL_LATENCY_MS, value: "2000"}
+            - {name: LLM_BASE_URL, value: "https://ellm.nrp-nautilus.io/v1"}
+            - {name: LLM_MODEL, value: "qwen3-small"}
+            - {name: PYTHONUNBUFFERED, value: "1"}
+            - name: LLM_API_KEY
+              valueFrom: {secretKeyRef: {name: llm-secret, key: nrp_token}}
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 60
+          resources:
+            requests: {cpu: "1", memory: "2Gi"}
+            limits:   {cpu: "1", memory: "2Gi"}
+          volumeMounts:
+            - {name: app, mountPath: /app}
+      volumes:
+        - name: app
+          configMap:
+            name: operator-app
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: text-classifier-operator
+  namespace: mfsada
+  labels:
+    app: text-classifier-operator
+spec:
+  selector:
+    app: text-classifier-operator
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

@@ -1,0 +1,50 @@
+[
+  {
+    "model_a": "ComplementNB",
+    "model_b": "LogisticRegression",
+    "acc_a": 0.886,
+    "acc_b": 0.9,
+    "acc_diff_a_minus_b": -0.014000000000000012,
+    "bootstrap_ci": [
+      -0.038000000000000034,
+      0.010000000000000009
+    ],
+    "mcnemar_stat": 0.972972972972973,
+    "mcnemar_p": 0.32393984559853134,
+    "discordant_a_right_b_wrong": 15,
+    "discordant_b_right_a_wrong": 22,
+    "significant": false
+  },
+  {
+    "model_a": "ComplementNB",
+    "model_b": "gpt-oss-zeroshot",
+    "acc_a": 0.886,
+    "acc_b": 0.974,
+    "acc_diff_a_minus_b": -0.08799999999999997,
+    "bootstrap_ci": [
+      -0.118,
+      -0.05999999999999994
+    ],
+    "mcnemar_stat": 33.017857142857146,
+    "mcnemar_p": 9.131629405642195e-09,
+    "discordant_a_right_b_wrong": 6,
+    "discordant_b_right_a_wrong": 50,
+    "significant": true
+  },
+  {
+    "model_a": "LogisticRegression",
+    "model_b": "gpt-oss-zeroshot",
+    "acc_a": 0.9,
+    "acc_b": 0.974,
+    "acc_diff_a_minus_b": -0.07399999999999995,
+    "bootstrap_ci": [
+      -0.10199999999999998,
+      -0.04799999999999993
+    ],
+    "mcnemar_stat": 25.41176470588235,
+    "mcnemar_p": 4.630853730507518e-07,
+    "discordant_a_right_b_wrong": 7,
+    "discordant_b_right_a_wrong": 44,
+    "significant": true
+  }
+]

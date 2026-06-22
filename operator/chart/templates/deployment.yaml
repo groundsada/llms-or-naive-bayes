@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "{{ .Values.service.port }}"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: operator
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command: ["/bin/bash","-c"]
+          args:
+            - |
+              set -e
+              apt-get update -qq && apt-get install -y -qq git >/dev/null
+              git clone --depth 1 {{ .Values.repoUrl }} /src
+              cd /src/operator
+              pip install -q -r requirements.txt
+              exec uvicorn app:app --host 0.0.0.0 --port {{ .Values.service.port }}
+          env:
+            - name: MIN_LABELED_EXAMPLES
+              value: "{{ .Values.decisionN }}"
+            - name: LLM_TYPICAL_LATENCY_MS
+              value: "{{ .Values.llmTypicalLatencyMs }}"
+            - name: LLM_BASE_URL
+              value: "{{ .Values.llm.baseUrl }}"
+            - name: LLM_MODEL
+              value: "{{ .Values.llm.model }}"
+            - name: LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.llm.apiKeySecret }}
+                  key: {{ .Values.llm.apiKeySecretKey }}
+          ports:
+            - containerPort: {{ .Values.service.port }}
+          readinessProbe:
+            httpGet: {path: /healthz, port: {{ .Values.service.port }}}
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 30
+          resources:
+{{ toYaml .Values.resources | indent 12 }}

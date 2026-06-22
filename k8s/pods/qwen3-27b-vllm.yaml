@@ -1,0 +1,113 @@
+# Self-hosted vLLM server for the truthful primary LLM row: Qwen/Qwen3.6-27B-FP8.
+# Exposes an OpenAI-compatible /v1 API in-cluster at:
+#   http://qwen-vllm.mfsada.svc.cluster.local:8000/v1   (model name: qwen3.6-27b)
+# Benchmark jobs point LLM_BASE_URL at that Service.
+#
+# FP8 checkpoint (~27 GB) -> needs an A100-class GPU (A100-80GB ideal). Will NOT fit a
+# 3090 (24 GB); V100 (Volta) lacks the vLLM FP8/Marlin path. See REVISION-PLAN.md.
+#
+# Deploy:  KUBECONFIG=~/.kube/config kubectl apply -f k8s/pods/qwen3-27b-vllm.yaml
+# Smoke:   kubectl -n mfsada port-forward svc/qwen-vllm 8000:8000 &  then curl /v1/models
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qwen-vllm
+  namespace: mfsada
+  labels:
+    app: qwen-vllm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qwen-vllm
+  template:
+    metadata:
+      labels:
+        app: qwen-vllm
+    spec:
+      restartPolicy: Always
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:v0.6.6
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--model=Qwen/Qwen3.6-27B-FP8"
+            - "--revision=main"
+            - "--served-model-name=qwen3.6-27b"
+            - "--port=8000"
+            - "--max-model-len=8192"
+            - "--gpu-memory-utilization=0.92"
+            - "--dtype=auto"          # honors the checkpoint's FP8 weights
+            - "--enable-lora"          # so a fine-tuned discriminative adapter can load later
+          ports:
+            - containerPort: 8000
+          env:
+            - name: HF_HOME
+              value: /models/hf
+            - name: HUGGING_FACE_HUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: llm-secret
+                  key: hf_token
+                  optional: true
+          resources:
+            requests:
+              memory: "48Gi"
+              cpu: "8"
+              nvidia.com/gpu: "1"
+            limits:
+              memory: "48Gi"
+              cpu: "8"
+              nvidia.com/gpu: "1"
+          readinessProbe:
+            httpGet:
+              path: /v1/models
+              port: 8000
+            initialDelaySeconds: 120
+            periodSeconds: 15
+            failureThreshold: 40
+          volumeMounts:
+            - name: hf-cache
+              mountPath: /models
+            - name: dshm
+              mountPath: /dev/shm
+      volumes:
+        - name: hf-cache
+          emptyDir:
+            sizeLimit: 80Gi
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Gi
+      affinity:
+        nodeAffinity:
+          # A40 (48GB) fits the 27B-FP8 (~27GB) and is currently schedulable; A100-80GB
+          # as a second choice. (3090/V100 too small or no FP8 path.)
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: nvidia.com/gpu.product
+                    operator: In
+                    values:
+                      - NVIDIA-A40
+                      - NVIDIA-A100-SXM4-80GB
+                      - NVIDIA-A100-80GB-PCIe
+      tolerations:
+        - key: "nvidia.com/gpu"
+          operator: "Exists"
+          effect: "NoSchedule"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qwen-vllm
+  namespace: mfsada
+  labels:
+    app: qwen-vllm
+spec:
+  selector:
+    app: qwen-vllm
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

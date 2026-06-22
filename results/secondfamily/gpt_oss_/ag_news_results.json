@@ -1,0 +1,113 @@
+[
+  {
+    "model": "ComplementNB (TF-IDF bigrams)",
+    "accuracy": 0.891,
+    "f1": 0.8902685866068332,
+    "auc": 0.9720207118336838,
+    "train_time_s": 1.1049808680545539,
+    "inference_time_s": 0.08332149893976748,
+    "inference_per_sample_ms": 0.04166074946988374,
+    "classification_report": "              precision    recall  f1-score   support\n\n    Business       0.87      0.82      0.85       522\n    Sci/Tech       0.85      0.87      0.86       498\n      Sports       0.93      0.99      0.96       483\n       World       0.92      0.89      0.90       497\n\n    accuracy                           0.89      2000\n   macro avg       0.89      0.89      0.89      2000\nweighted avg       0.89      0.89      0.89      2000\n",
+    "avg_latency_ms": 0.04166074946988374,
+    "confusion_matrix": [
+      [
+        429,
+        63,
+        12,
+        18
+      ],
+      [
+        40,
+        433,
+        4,
+        21
+      ],
+      [
+        1,
+        2,
+        478,
+        2
+      ],
+      [
+        21,
+        13,
+        21,
+        442
+      ]
+    ]
+  },
+  {
+    "model": "LogisticRegression (TF-IDF bigrams)",
+    "accuracy": 0.884,
+    "f1": 0.8834435624324128,
+    "auc": 0.9727012890767552,
+    "train_time_s": 76.36302680708468,
+    "inference_time_s": 0.15434208698570728,
+    "inference_per_sample_ms": 0.07717104349285364,
+    "classification_report": "              precision    recall  f1-score   support\n\n    Business       0.88      0.82      0.85       522\n    Sci/Tech       0.83      0.86      0.84       498\n      Sports       0.92      0.98      0.95       483\n       World       0.91      0.89      0.90       497\n\n    accuracy                           0.88      2000\n   macro avg       0.88      0.89      0.88      2000\nweighted avg       0.88      0.88      0.88      2000\n",
+    "avg_latency_ms": 0.07717104349285364,
+    "confusion_matrix": [
+      [
+        427,
+        64,
+        11,
+        20
+      ],
+      [
+        41,
+        428,
+        8,
+        21
+      ],
+      [
+        2,
+        7,
+        472,
+        2
+      ],
+      [
+        17,
+        18,
+        21,
+        441
+      ]
+    ]
+  },
+  {
+    "model": "gpt-oss (zero-shot)",
+    "accuracy": 0.832,
+    "f1": 0.8242173404577179,
+    "auc": null,
+    "avg_latency_s": 2.0798591233137995,
+    "total_inference_time_s": 1039.9295616568998,
+    "avg_latency_ms": 2079.8591233137995,
+    "n_samples": 500,
+    "classification_report": "              precision    recall  f1-score   support\n\n    Business       0.70      0.97      0.81       134\n    Sci/Tech       0.89      0.53      0.66       125\n      Sports       0.97      0.99      0.98       121\n       World       0.87      0.83      0.85       120\n\n    accuracy                           0.83       500\n   macro avg       0.86      0.83      0.83       500\nweighted avg       0.85      0.83      0.82       500\n",
+    "confusion_matrix": [
+      [
+        130,
+        3,
+        0,
+        1
+      ],
+      [
+        46,
+        66,
+        0,
+        13
+      ],
+      [
+        0,
+        0,
+        120,
+        1
+      ],
+      [
+        11,
+        5,
+        4,
+        100
+      ]
+    ]
+  }
+]

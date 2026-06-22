@@ -1,0 +1,61 @@
+# P1-T7 / P2-T5 / P4-T5: LoRA discriminative classifier on Qwen3.6-27B (Qwen3ForSequenceClassification).
+# One forward pass per sample — the FAIR large-model discriminative row that closes the
+# "apples-to-oranges" critique (B1/3.2). 4-bit base + LoRA + gradient checkpointing fits a
+# 27B on a 24GB 3090 (sm86). bitsandbytes 4-bit needs sm75+, so V100 (sm70) is excluded.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bayes-qwenft
+  namespace: mfsada
+  labels: {app: bayes-benchmark, task: qwenft}
+spec:
+  ttlSecondsAfterFinished: 172800
+  backoffLimit: 6
+  template:
+    metadata:
+      labels: {app: bayes-benchmark, task: qwenft}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: qwenft
+          image: pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              mkdir -p /workspace && tar xzf /code/code.tgz -C /workspace
+              cd /workspace
+              for n in 1 2 3; do pip install -q "transformers>=4.51.0" "peft>=0.13.0" "bitsandbytes>=0.44.0" accelerate datasets scikit-learn scipy && break; echo "pip retry $n"; sleep 15; [ $n -eq 3 ] && exit 1; done
+              for DS in ag_news amazon_sentiment 20newsgroups; do
+                echo "===== discriminative LoRA on $DS ====="
+                python -m src.finetune.qwen_classifier --dataset "$DS" --output-dir /results
+              done
+          env:
+            - {name: HF_HOME, value: /tmp/hf_cache}
+            - {name: PYTHONUNBUFFERED, value: "1"}
+            - {name: PYTORCH_CUDA_ALLOC_CONF, value: "expandable_segments:True"}
+            - {name: FT_BASE_MODEL, value: "Qwen/Qwen3-8B"}
+            - name: HUGGING_FACE_HUB_TOKEN
+              valueFrom: {secretKeyRef: {name: llm-secret, key: hf_token, optional: true}}
+          resources:
+            requests: {memory: "32Gi", cpu: "6", nvidia.com/gpu: "1"}
+            limits:   {memory: "38Gi", cpu: "6", nvidia.com/gpu: "1"}
+          volumeMounts:
+            - {name: results, mountPath: /results}
+            - {name: hf-cache, mountPath: /tmp/hf_cache}
+            - {name: dshm, mountPath: /dev/shm}
+            - {name: code, mountPath: /code}
+      volumes:
+        - {name: results, persistentVolumeClaim: {claimName: bayes-results}}
+        - {name: hf-cache, emptyDir: {sizeLimit: 80Gi}}
+        - {name: dshm, emptyDir: {medium: Memory, sizeLimit: 8Gi}}
+        - {name: code, configMap: {name: repo-code}}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: nvidia.com/gpu.product, operator: In, values: [NVIDIA-GeForce-RTX-3090, NVIDIA-A40, NVIDIA-A100-SXM4-80GB, NVIDIA-A100-80GB-PCIe]}
+      tolerations:
+        - {key: "nvidia.com/gpu", operator: "Exists", effect: "NoSchedule"}

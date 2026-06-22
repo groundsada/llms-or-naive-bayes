@@ -1,0 +1,24 @@
+image:
+  repository: python
+  tag: "3.11-slim"
+replicaCount: 1
+
+# Decision-line thresholds (the operationalized result). decisionN is replaced with the
+# measured per-task crossing point from P3 once available.
+decisionN: 500
+llmTypicalLatencyMs: 2000
+
+llm:
+  baseUrl: "https://ellm.nrp-nautilus.io/v1"
+  model: "qwen3-small"
+  apiKeySecret: "llm-secret"     # Secret holding the managed-endpoint token
+  apiKeySecretKey: "nrp_token"
+
+repoUrl: "https://github.com/groundsada/is-naive-bayes-dead.git"
+
+resources:
+  requests: {cpu: "1", memory: "2Gi"}
+  limits:   {cpu: "1", memory: "2Gi"}
+
+service:
+  port: 8080

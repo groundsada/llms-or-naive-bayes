@@ -1,0 +1,50 @@
+[
+  {
+    "model_a": "ComplementNB",
+    "model_b": "LogisticRegression",
+    "acc_a": 0.862,
+    "acc_b": 0.848,
+    "acc_diff_a_minus_b": 0.014000000000000012,
+    "bootstrap_ci": [
+      -0.0020000000000000018,
+      0.03200000000000003
+    ],
+    "mcnemar_stat": 6.0,
+    "mcnemar_p": 0.1670684814453125,
+    "discordant_a_right_b_wrong": 13,
+    "discordant_b_right_a_wrong": 6,
+    "significant": false
+  },
+  {
+    "model_a": "ComplementNB",
+    "model_b": "glm-5-zeroshot",
+    "acc_a": 0.862,
+    "acc_b": 0.882,
+    "acc_diff_a_minus_b": -0.020000000000000018,
+    "bootstrap_ci": [
+      -0.04800000000000004,
+      0.008000000000000007
+    ],
+    "mcnemar_stat": 1.62,
+    "mcnemar_p": 0.20309178757716426,
+    "discordant_a_right_b_wrong": 20,
+    "discordant_b_right_a_wrong": 30,
+    "significant": false
+  },
+  {
+    "model_a": "LogisticRegression",
+    "model_b": "glm-5-zeroshot",
+    "acc_a": 0.848,
+    "acc_b": 0.882,
+    "acc_diff_a_minus_b": -0.03400000000000003,
+    "bootstrap_ci": [
+      -0.06400000000000006,
+      -0.0040000000000000036
+    ],
+    "mcnemar_stat": 4.491228070175438,
+    "mcnemar_p": 0.03406919514414398,
+    "discordant_a_right_b_wrong": 20,
+    "discordant_b_right_a_wrong": 37,
+    "significant": true
+  }
+]

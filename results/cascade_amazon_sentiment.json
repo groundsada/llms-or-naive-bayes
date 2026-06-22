@@ -1,0 +1,54 @@
+{
+  "dataset": "amazon_sentiment",
+  "n_test": 500,
+  "llm_model": "qwen3-small",
+  "nb_only_acc": 0.884,
+  "llm_only_acc": 0.978,
+  "cascade": [
+    {
+      "tau": 0.0,
+      "accuracy": 0.884,
+      "escalation_frac": 0.0
+    },
+    {
+      "tau": 0.5,
+      "accuracy": 0.884,
+      "escalation_frac": 0.0
+    },
+    {
+      "tau": 0.6,
+      "accuracy": 0.954,
+      "escalation_frac": 0.2
+    },
+    {
+      "tau": 0.7,
+      "accuracy": 0.972,
+      "escalation_frac": 0.43
+    },
+    {
+      "tau": 0.8,
+      "accuracy": 0.978,
+      "escalation_frac": 0.676
+    },
+    {
+      "tau": 0.9,
+      "accuracy": 0.978,
+      "escalation_frac": 0.91
+    },
+    {
+      "tau": 0.95,
+      "accuracy": 0.978,
+      "escalation_frac": 0.982
+    },
+    {
+      "tau": 0.99,
+      "accuracy": 0.978,
+      "escalation_frac": 1.0
+    },
+    {
+      "tau": 1.0,
+      "accuracy": 0.978,
+      "escalation_frac": 1.0
+    }
+  ]
+}

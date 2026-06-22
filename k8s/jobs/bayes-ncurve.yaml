@@ -1,0 +1,51 @@
+# P3: decision-line N-curve (the #1 reviewer ask). NB + DistilBERT accuracy vs N for all 3
+# datasets; LLM line is the P2 constant (no slow LLM calls here). Pure GPU; runs on 3090/V100.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bayes-ncurve
+  namespace: mfsada
+  labels: {app: bayes-benchmark, task: ncurve}
+spec:
+  ttlSecondsAfterFinished: 172800
+  backoffLimit: 6
+  template:
+    metadata:
+      labels: {app: bayes-benchmark, task: ncurve}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: ncurve
+          image: pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              mkdir -p /workspace && tar xzf /code/code.tgz -C /workspace
+              cd /workspace
+              for n in 1 2 3; do pip install -q "transformers>=4.47.0" datasets scikit-learn accelerate scipy && break; echo "pip retry $n"; sleep 15; [ $n -eq 3 ] && exit 1; done
+              python -m src.eval.ncurve --output-dir /results
+          env:
+            - {name: HF_HOME, value: /tmp/hf_cache}
+            - {name: PYTHONUNBUFFERED, value: "1"}
+            - {name: PYTORCH_CUDA_ALLOC_CONF, value: "expandable_segments:True"}
+          resources:
+            requests: {memory: "20Gi", cpu: "4", nvidia.com/gpu: "1"}
+            limits:   {memory: "24Gi", cpu: "4", nvidia.com/gpu: "1"}
+          volumeMounts:
+            - {name: results, mountPath: /results}
+            - {name: hf-cache, mountPath: /tmp/hf_cache}
+            - {name: code, mountPath: /code}
+      volumes:
+        - {name: results, persistentVolumeClaim: {claimName: bayes-results}}
+        - {name: hf-cache, emptyDir: {sizeLimit: 10Gi}}
+        - {name: code, configMap: {name: repo-code}}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: nvidia.com/gpu.product, operator: In, values: [NVIDIA-GeForce-RTX-3090, Tesla-V100-SXM2-32GB, NVIDIA-A40]}
+      tolerations:
+        - {key: "nvidia.com/gpu", operator: "Exists", effect: "NoSchedule"}

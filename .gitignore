@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Dataset downloads / caches (loader code is tracked; raw data is not)
+data/*
+!data/prepare.py
+!data/__init__.py
+*.h5
+*.pkl
+*.pt
+*.bin
+*.safetensors
+
+# LoRA adapters (large, regenerable)
+results/*_adapter/
+
+# OS / editor
+.DS_Store
+.ipynb_checkpoints/
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz

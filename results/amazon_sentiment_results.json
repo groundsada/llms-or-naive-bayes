@@ -1,0 +1,107 @@
+[
+  {
+    "model": "ComplementNB (TF-IDF bigrams)",
+    "accuracy": 0.882,
+    "f1": 0.8822355289421158,
+    "auc": 0.9479221267690732,
+    "train_time_s": 1.1869278880039928,
+    "inference_time_s": 0.12989326499518938,
+    "inference_per_sample_ms": 0.06494663249759469,
+    "classification_report": "              precision    recall  f1-score   support\n\n           0       0.87      0.90      0.88       982\n           1       0.90      0.87      0.88      1018\n\n    accuracy                           0.88      2000\n   macro avg       0.88      0.88      0.88      2000\nweighted avg       0.88      0.88      0.88      2000\n",
+    "avg_latency_ms": 0.06494663249759469,
+    "confusion_matrix": [
+      [
+        880,
+        102
+      ],
+      [
+        134,
+        884
+      ]
+    ]
+  },
+  {
+    "model": "LogisticRegression (TF-IDF bigrams)",
+    "accuracy": 0.887,
+    "f1": 0.8896484375,
+    "auc": 0.9528287165041474,
+    "train_time_s": 7.928413294997881,
+    "inference_time_s": 0.16983755299588665,
+    "inference_per_sample_ms": 0.08491877649794333,
+    "classification_report": "              precision    recall  f1-score   support\n\n           0       0.89      0.88      0.88       982\n           1       0.88      0.89      0.89      1018\n\n    accuracy                           0.89      2000\n   macro avg       0.89      0.89      0.89      2000\nweighted avg       0.89      0.89      0.89      2000\n",
+    "avg_latency_ms": 0.08491877649794333,
+    "confusion_matrix": [
+      [
+        863,
+        119
+      ],
+      [
+        107,
+        911
+      ]
+    ]
+  },
+  {
+    "model": "qwen3-small (zero-shot)",
+    "accuracy": 0.978,
+    "f1": 0.9778672032193159,
+    "auc": null,
+    "avg_latency_s": 12.96822765760176,
+    "total_inference_time_s": 6484.113828800881,
+    "avg_latency_ms": 12968.227657601761,
+    "n_samples": 500,
+    "classification_report": "              precision    recall  f1-score   support\n\n           0       0.98      0.97      0.98       253\n           1       0.97      0.98      0.98       247\n\n    accuracy                           0.98       500\n   macro avg       0.98      0.98      0.98       500\nweighted avg       0.98      0.98      0.98       500\n",
+    "confusion_matrix": [
+      [
+        246,
+        7
+      ],
+      [
+        4,
+        243
+      ]
+    ]
+  },
+  {
+    "model": "qwen3-small (few-shot k=5)",
+    "accuracy": 0.98,
+    "f1": 0.979757085020243,
+    "auc": null,
+    "avg_latency_s": 8.683626398232038,
+    "total_inference_time_s": 4341.813199116019,
+    "avg_latency_ms": 8683.626398232038,
+    "n_samples": 500,
+    "classification_report": "              precision    recall  f1-score   support\n\n           0       0.98      0.98      0.98       253\n           1       0.98      0.98      0.98       247\n\n    accuracy                           0.98       500\n   macro avg       0.98      0.98      0.98       500\nweighted avg       0.98      0.98      0.98       500\n",
+    "confusion_matrix": [
+      [
+        248,
+        5
+      ],
+      [
+        5,
+        242
+      ]
+    ]
+  },
+  {
+    "model": "qwen3 (zero-shot, frontier)",
+    "accuracy": 0.98,
+    "f1": 0.9796747967479674,
+    "auc": null,
+    "avg_latency_s": 13.734332504586025,
+    "total_inference_time_s": 6867.166252293013,
+    "avg_latency_ms": 13734.332504586026,
+    "n_samples": 500,
+    "classification_report": "              precision    recall  f1-score   support\n\n           0       0.98      0.98      0.98       253\n           1       0.98      0.98      0.98       247\n\n    accuracy                           0.98       500\n   macro avg       0.98      0.98      0.98       500\nweighted avg       0.98      0.98      0.98       500\n",
+    "confusion_matrix": [
+      [
+        249,
+        4
+      ],
+      [
+        6,
+        241
+      ]
+    ]
+  }
+]

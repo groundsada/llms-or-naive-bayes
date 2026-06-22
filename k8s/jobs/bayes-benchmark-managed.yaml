@@ -1,0 +1,99 @@
+# P2 accuracy re-runs via the MANAGED NRP endpoint (no GPU needed -> avoids A100 contention).
+# Primary 27B row  = qwen3-small  (the managed Qwen3.6-27B, same model as the self-hosted FP8 pod).
+# Frontier row     = qwen3 (397B).
+# The self-hosted FP8 pod (k8s/pods/qwen3-27b-vllm.yaml) is reserved for the throughput/power
+# axis (P4) where self-hosting matters; accuracy here is identical model, served managed.
+# CPU-only job: NB/LR local + LLM over HTTPS. Token from llm-secret.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bayes-benchmark-managed
+  namespace: mfsada
+  labels:
+    app: bayes-benchmark
+    task: p2-accuracy
+spec:
+  ttlSecondsAfterFinished: 172800   # keep 48h
+  backoffLimit: 6                   # reschedule past nodes with dead egress
+  template:
+    metadata:
+      labels:
+        app: bayes-benchmark
+        task: p2-accuracy
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bayes-benchmark
+          image: python:3.11-slim
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              # Code via ConfigMap tarball (GitHub egress is unreliable on shared NRP nodes).
+              mkdir -p /workspace && tar xzf /code/code.tgz -C /workspace
+              cd /workspace
+              for n in 1 2 3; do
+                pip install -q scikit-learn datasets numpy pandas tqdm scipy openai && break
+                echo "pip attempt $n failed; retrying..."; sleep 15
+                [ $n -eq 3 ] && exit 1
+              done
+              for DS in amazon_sentiment ag_news 20newsgroups; do
+                echo "===================== $DS ====================="
+                python run_benchmark.py \
+                  --dataset "$DS" \
+                  --llm-model qwen3-small \
+                  --llm-max-samples 500 \
+                  --frontier --frontier-model qwen3 \
+                  --output-dir /results
+                python -m src.eval.significance /results/${DS}_preds.json \
+                  --out /results/${DS}_significance.json || true
+                echo "  done $DS"
+              done
+              echo "ALL P2 DATASETS COMPLETE"
+              ls -la /results
+          env:
+            - name: HF_DATASETS_CACHE
+              value: /tmp/hf_cache
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            # Primary (27B) and frontier (397B) both on the managed endpoint.
+            - name: LLM_BASE_URL
+              value: "https://ellm.nrp-nautilus.io/v1"
+            - name: LLM_BASE_URL_FRONTIER
+              value: "https://ellm.nrp-nautilus.io/v1"
+            - name: LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: llm-secret
+                  key: nrp_token
+            - name: LLM_API_KEY_FRONTIER
+              valueFrom:
+                secretKeyRef:
+                  name: llm-secret
+                  key: nrp_token
+          resources:
+            requests:
+              memory: "6Gi"
+              cpu: "2"
+            limits:
+              memory: "12Gi"
+              cpu: "4"
+          volumeMounts:
+            - name: results
+              mountPath: /results
+            - name: hf-cache
+              mountPath: /tmp/hf_cache
+            - name: code
+              mountPath: /code
+      volumes:
+        - name: results
+          persistentVolumeClaim:
+            claimName: bayes-results
+        - name: hf-cache
+          emptyDir:
+            sizeLimit: 10Gi
+        - name: code
+          configMap:
+            name: repo-code

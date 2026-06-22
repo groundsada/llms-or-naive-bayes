@@ -1,0 +1,45 @@
+# P6 (review 13.3): NB->LLM confidence cascade. CPU + managed LLM (no GPU). git-clone.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bayes-cascade
+  namespace: mfsada
+  labels: {app: bayes-benchmark, task: cascade}
+spec:
+  ttlSecondsAfterFinished: 172800
+  backoffLimit: 6
+  template:
+    metadata:
+      labels: {app: bayes-benchmark, task: cascade}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: cascade
+          image: python:3.11-slim
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              mkdir -p /workspace && tar xzf /code/code.tgz -C /workspace
+              cd /workspace
+              for n in 1 2 3; do pip install -q scikit-learn datasets numpy openai && break; echo "pip retry $n"; sleep 15; [ $n -eq 3 ] && exit 1; done
+              python -m src.eval.cascade --output-dir /results
+          env:
+            - {name: HF_DATASETS_CACHE, value: /tmp/hf_cache}
+            - {name: PYTHONUNBUFFERED, value: "1"}
+            - {name: LLM_BASE_URL, value: "https://ellm.nrp-nautilus.io/v1"}
+            - {name: LLM_MODEL, value: "qwen3-small"}
+            - name: LLM_API_KEY
+              valueFrom: {secretKeyRef: {name: llm-secret, key: nrp_token}}
+          resources:
+            requests: {memory: "6Gi", cpu: "2"}
+            limits:   {memory: "10Gi", cpu: "3"}
+          volumeMounts:
+            - {name: results, mountPath: /results}
+            - {name: hf-cache, mountPath: /tmp/hf_cache}
+            - {name: code, mountPath: /code}
+      volumes:
+        - {name: results, persistentVolumeClaim: {claimName: bayes-results}}
+        - {name: hf-cache, emptyDir: {sizeLimit: 10Gi}}
+        - {name: code, configMap: {name: repo-code}}

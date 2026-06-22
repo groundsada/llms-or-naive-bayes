@@ -1,0 +1,87 @@
+# P2-T1..T3: core accuracy re-runs (CNB, LR, primary 27B zs/fs, frontier 397B zs) across
+# all three datasets. NB/LR run locally; the LLM rows hit endpoints over the network, so
+# this job needs no GPU. Primary LLM = self-hosted Qwen3.6-27B Service; frontier = managed
+# qwen3 (397B). Token for the managed endpoint comes from the llm-secret Secret.
+# Code delivery: git clone the public repo (pin SHA before P2 — see REVISION-PLAN.md).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bayes-benchmark
+  namespace: mfsada
+  labels:
+    app: bayes-benchmark
+spec:
+  ttlSecondsAfterFinished: 86400
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: bayes-benchmark
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bayes-benchmark
+          image: python:3.11-slim
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              apt-get update -qq && apt-get install -y -qq git >/dev/null
+              git clone --depth 1 https://github.com/groundsada/is-naive-bayes-dead.git /workspace
+              cd /workspace
+              pip install -q scikit-learn datasets numpy pandas tqdm scipy openai
+              for DS in amazon_sentiment ag_news 20newsgroups; do
+                echo "===== $DS ====="
+                python run_benchmark.py \
+                  --dataset "$DS" \
+                  --llm-max-samples 500 \
+                  --frontier \
+                  --output-dir /results
+              done
+              echo "===== significance tests ====="
+              for DS in amazon_sentiment ag_news 20newsgroups; do
+                python -m src.eval.significance /results/${DS}_preds.json \
+                  --out /results/${DS}_significance.json || true
+              done
+          env:
+            - name: HF_DATASETS_CACHE
+              value: /tmp/hf_cache
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            # Primary LLM row -> self-hosted Qwen3.6-27B vLLM Service (no real key needed).
+            - name: LLM_BASE_URL
+              value: "http://qwen-vllm.mfsada.svc.cluster.local:8000/v1"
+            - name: LLM_MODEL
+              value: "qwen3.6-27b"
+            - name: LLM_API_KEY
+              value: "EMPTY"
+            # Frontier row -> managed NRP endpoint (qwen3 = 397B); token from Secret.
+            - name: LLM_BASE_URL_FRONTIER
+              value: "https://ellm.nrp-nautilus.io/v1"
+            - name: LLM_MODEL_FRONTIER
+              value: "qwen3"
+            - name: LLM_API_KEY_FRONTIER
+              valueFrom:
+                secretKeyRef:
+                  name: llm-secret
+                  key: nrp_token
+          resources:
+            requests:
+              memory: "4Gi"
+              cpu: "2"
+            limits:
+              memory: "8Gi"
+              cpu: "4"
+          volumeMounts:
+            - name: results
+              mountPath: /results
+            - name: hf-cache
+              mountPath: /tmp/hf_cache
+      volumes:
+        - name: results
+          emptyDir: {}
+        - name: hf-cache
+          emptyDir:
+            sizeLimit: 10Gi

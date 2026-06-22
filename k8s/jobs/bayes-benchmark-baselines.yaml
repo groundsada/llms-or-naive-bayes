@@ -1,0 +1,43 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bayes-baselines-only
+  namespace: mfsada
+  labels:
+    app: bayes-benchmark
+spec:
+  ttlSecondsAfterFinished: 86400
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: bayes-benchmark
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bayes-baselines
+          image: python:3.11-slim
+          command:
+            - /bin/bash
+            - -c
+            - |
+              pip install -q scikit-learn datasets numpy pandas tqdm && \
+              python run_benchmark.py \
+                --dataset amazon_sentiment \
+                --baselines-only \
+                --n-train 10000 \
+                --n-test 2000 \
+                --output-dir /results
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "2"
+            limits:
+              memory: "4Gi"
+              cpu: "4"
+          volumeMounts:
+            - name: results
+              mountPath: /results
+      volumes:
+        - name: results
+          emptyDir: {}

@@ -1,0 +1,162 @@
+[
+  {
+    "model_a": "ComplementNB",
+    "model_b": "LogisticRegression",
+    "acc_a": 0.862,
+    "acc_b": 0.848,
+    "acc_diff_a_minus_b": 0.014000000000000012,
+    "bootstrap_ci": [
+      -0.0020000000000000018,
+      0.03200000000000003
+    ],
+    "mcnemar_stat": 6.0,
+    "mcnemar_p": 0.1670684814453125,
+    "discordant_a_right_b_wrong": 13,
+    "discordant_b_right_a_wrong": 6,
+    "significant": false
+  },
+  {
+    "model_a": "ComplementNB",
+    "model_b": "qwen3-small-zeroshot",
+    "acc_a": 0.862,
+    "acc_b": 0.89,
+    "acc_diff_a_minus_b": -0.028000000000000025,
+    "bootstrap_ci": [
+      -0.05600000000000005,
+      0.0
+    ],
+    "mcnemar_stat": 3.25,
+    "mcnemar_p": 0.07142345772985215,
+    "discordant_a_right_b_wrong": 19,
+    "discordant_b_right_a_wrong": 33,
+    "significant": false
+  },
+  {
+    "model_a": "ComplementNB",
+    "model_b": "qwen3-small-fewshot",
+    "acc_a": 0.862,
+    "acc_b": 0.884,
+    "acc_diff_a_minus_b": -0.02200000000000002,
+    "bootstrap_ci": [
+      -0.050000000000000044,
+      0.0040000000000000036
+    ],
+    "mcnemar_stat": 2.127659574468085,
+    "mcnemar_p": 0.14466148777280496,
+    "discordant_a_right_b_wrong": 18,
+    "discordant_b_right_a_wrong": 29,
+    "significant": false
+  },
+  {
+    "model_a": "ComplementNB",
+    "model_b": "qwen3-frontier-zeroshot",
+    "acc_a": 0.862,
+    "acc_b": 0.848,
+    "acc_diff_a_minus_b": 0.014000000000000012,
+    "bootstrap_ci": [
+      -0.018000000000000016,
+      0.04600000000000004
+    ],
+    "mcnemar_stat": 0.5538461538461539,
+    "mcnemar_p": 0.4567504024231692,
+    "discordant_a_right_b_wrong": 36,
+    "discordant_b_right_a_wrong": 29,
+    "significant": false
+  },
+  {
+    "model_a": "LogisticRegression",
+    "model_b": "qwen3-small-zeroshot",
+    "acc_a": 0.848,
+    "acc_b": 0.89,
+    "acc_diff_a_minus_b": -0.04200000000000004,
+    "bootstrap_ci": [
+      -0.07000000000000006,
+      -0.01200000000000001
+    ],
+    "mcnemar_stat": 7.017543859649122,
+    "mcnemar_p": 0.008071487425268014,
+    "discordant_a_right_b_wrong": 18,
+    "discordant_b_right_a_wrong": 39,
+    "significant": true
+  },
+  {
+    "model_a": "LogisticRegression",
+    "model_b": "qwen3-small-fewshot",
+    "acc_a": 0.848,
+    "acc_b": 0.884,
+    "acc_diff_a_minus_b": -0.03600000000000003,
+    "bootstrap_ci": [
+      -0.06599999999999995,
+      -0.006000000000000005
+    ],
+    "mcnemar_stat": 5.351851851851852,
+    "mcnemar_p": 0.02070027372641721,
+    "discordant_a_right_b_wrong": 18,
+    "discordant_b_right_a_wrong": 36,
+    "significant": true
+  },
+  {
+    "model_a": "LogisticRegression",
+    "model_b": "qwen3-frontier-zeroshot",
+    "acc_a": 0.848,
+    "acc_b": 0.848,
+    "acc_diff_a_minus_b": 0.0,
+    "bootstrap_ci": [
+      -0.03200000000000003,
+      0.03400000000000003
+    ],
+    "mcnemar_stat": 0.014285714285714285,
+    "mcnemar_p": 0.9048611294504482,
+    "discordant_a_right_b_wrong": 35,
+    "discordant_b_right_a_wrong": 35,
+    "significant": false
+  },
+  {
+    "model_a": "qwen3-small-zeroshot",
+    "model_b": "qwen3-small-fewshot",
+    "acc_a": 0.89,
+    "acc_b": 0.884,
+    "acc_diff_a_minus_b": 0.006000000000000005,
+    "bootstrap_ci": [
+      -0.008000000000000007,
+      0.02200000000000002
+    ],
+    "mcnemar_stat": 6.0,
+    "mcnemar_p": 0.6072387695312499,
+    "discordant_a_right_b_wrong": 9,
+    "discordant_b_right_a_wrong": 6,
+    "significant": false
+  },
+  {
+    "model_a": "qwen3-small-zeroshot",
+    "model_b": "qwen3-frontier-zeroshot",
+    "acc_a": 0.89,
+    "acc_b": 0.848,
+    "acc_diff_a_minus_b": 0.04200000000000004,
+    "bootstrap_ci": [
+      0.02200000000000002,
+      0.062000000000000055
+    ],
+    "mcnemar_stat": 14.814814814814815,
+    "mcnemar_p": 0.00011860013866224722,
+    "discordant_a_right_b_wrong": 24,
+    "discordant_b_right_a_wrong": 3,
+    "significant": true
+  },
+  {
+    "model_a": "qwen3-small-fewshot",
+    "model_b": "qwen3-frontier-zeroshot",
+    "acc_a": 0.884,
+    "acc_b": 0.848,
+    "acc_diff_a_minus_b": 0.03600000000000003,
+    "bootstrap_ci": [
+      0.014000000000000012,
+      0.05800000000000005
+    ],
+    "mcnemar_stat": 9.03125,
+    "mcnemar_p": 0.0026540293594823415,
+    "discordant_a_right_b_wrong": 25,
+    "discordant_b_right_a_wrong": 7,
+    "significant": true
+  }
+]

@@ -1,0 +1,162 @@
+[
+  {
+    "model_a": "ComplementNB",
+    "model_b": "LogisticRegression",
+    "acc_a": 0.718,
+    "acc_b": 0.676,
+    "acc_diff_a_minus_b": 0.041999999999999926,
+    "bootstrap_ci": [
+      0.01200000000000001,
+      0.07199999999999995
+    ],
+    "mcnemar_stat": 7.017543859649122,
+    "mcnemar_p": 0.008071487425268014,
+    "discordant_a_right_b_wrong": 39,
+    "discordant_b_right_a_wrong": 18,
+    "significant": true
+  },
+  {
+    "model_a": "ComplementNB",
+    "model_b": "qwen3-small-zeroshot",
+    "acc_a": 0.718,
+    "acc_b": 0.718,
+    "acc_diff_a_minus_b": 0.0,
+    "bootstrap_ci": [
+      -0.04200000000000004,
+      0.04400000000000004
+    ],
+    "mcnemar_stat": 0.007936507936507936,
+    "mcnemar_p": 0.9290127047257105,
+    "discordant_a_right_b_wrong": 63,
+    "discordant_b_right_a_wrong": 63,
+    "significant": false
+  },
+  {
+    "model_a": "ComplementNB",
+    "model_b": "qwen3-small-fewshot",
+    "acc_a": 0.718,
+    "acc_b": 0.738,
+    "acc_diff_a_minus_b": -0.020000000000000018,
+    "bootstrap_ci": [
+      -0.062000000000000055,
+      0.02400000000000002
+    ],
+    "mcnemar_stat": 0.6639344262295082,
+    "mcnemar_p": 0.41517436954948916,
+    "discordant_a_right_b_wrong": 56,
+    "discordant_b_right_a_wrong": 66,
+    "significant": false
+  },
+  {
+    "model_a": "ComplementNB",
+    "model_b": "qwen3-frontier-zeroshot",
+    "acc_a": 0.718,
+    "acc_b": 0.664,
+    "acc_diff_a_minus_b": 0.05399999999999994,
+    "bootstrap_ci": [
+      0.010000000000000009,
+      0.09799999999999998
+    ],
+    "mcnemar_stat": 5.322834645669292,
+    "mcnemar_p": 0.02104774537262039,
+    "discordant_a_right_b_wrong": 77,
+    "discordant_b_right_a_wrong": 50,
+    "significant": true
+  },
+  {
+    "model_a": "LogisticRegression",
+    "model_b": "qwen3-small-zeroshot",
+    "acc_a": 0.676,
+    "acc_b": 0.718,
+    "acc_diff_a_minus_b": -0.041999999999999926,
+    "bootstrap_ci": [
+      -0.08599999999999997,
+      0.0040000000000000036
+    ],
+    "mcnemar_stat": 2.962962962962963,
+    "mcnemar_p": 0.0851916964358797,
+    "discordant_a_right_b_wrong": 57,
+    "discordant_b_right_a_wrong": 78,
+    "significant": false
+  },
+  {
+    "model_a": "LogisticRegression",
+    "model_b": "qwen3-small-fewshot",
+    "acc_a": 0.676,
+    "acc_b": 0.738,
+    "acc_diff_a_minus_b": -0.061999999999999944,
+    "bootstrap_ci": [
+      -0.10599999999999998,
+      -0.018000000000000016
+    ],
+    "mcnemar_stat": 6.976744186046512,
+    "mcnemar_p": 0.008257570114301203,
+    "discordant_a_right_b_wrong": 49,
+    "discordant_b_right_a_wrong": 80,
+    "significant": true
+  },
+  {
+    "model_a": "LogisticRegression",
+    "model_b": "qwen3-frontier-zeroshot",
+    "acc_a": 0.676,
+    "acc_b": 0.664,
+    "acc_diff_a_minus_b": 0.01200000000000001,
+    "bootstrap_ci": [
+      -0.03400000000000003,
+      0.05799999999999994
+    ],
+    "mcnemar_stat": 0.1865671641791045,
+    "mcnemar_p": 0.665789228018142,
+    "discordant_a_right_b_wrong": 70,
+    "discordant_b_right_a_wrong": 64,
+    "significant": false
+  },
+  {
+    "model_a": "qwen3-small-zeroshot",
+    "model_b": "qwen3-small-fewshot",
+    "acc_a": 0.718,
+    "acc_b": 0.738,
+    "acc_diff_a_minus_b": -0.020000000000000018,
+    "bootstrap_ci": [
+      -0.04800000000000004,
+      0.006000000000000005
+    ],
+    "mcnemar_stat": 1.6875,
+    "mcnemar_p": 0.19393085228240695,
+    "discordant_a_right_b_wrong": 19,
+    "discordant_b_right_a_wrong": 29,
+    "significant": false
+  },
+  {
+    "model_a": "qwen3-small-zeroshot",
+    "model_b": "qwen3-frontier-zeroshot",
+    "acc_a": 0.718,
+    "acc_b": 0.664,
+    "acc_diff_a_minus_b": 0.05399999999999994,
+    "bootstrap_ci": [
+      0.025999999999999912,
+      0.08399999999999996
+    ],
+    "mcnemar_stat": 12.754716981132075,
+    "mcnemar_p": 0.00035511247883489555,
+    "discordant_a_right_b_wrong": 40,
+    "discordant_b_right_a_wrong": 13,
+    "significant": true
+  },
+  {
+    "model_a": "qwen3-small-fewshot",
+    "model_b": "qwen3-frontier-zeroshot",
+    "acc_a": 0.738,
+    "acc_b": 0.664,
+    "acc_diff_a_minus_b": 0.07399999999999995,
+    "bootstrap_ci": [
+      0.04400000000000004,
+      0.10399999999999998
+    ],
+    "mcnemar_stat": 21.966101694915253,
+    "mcnemar_p": 2.7750883948169247e-06,
+    "discordant_a_right_b_wrong": 48,
+    "discordant_b_right_a_wrong": 11,
+    "significant": true
+  }
+]

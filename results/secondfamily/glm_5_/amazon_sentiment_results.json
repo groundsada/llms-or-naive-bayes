@@ -1,0 +1,65 @@
+[
+  {
+    "model": "ComplementNB (TF-IDF bigrams)",
+    "accuracy": 0.882,
+    "f1": 0.8822355289421158,
+    "auc": 0.9479221267690732,
+    "train_time_s": 1.621463875984773,
+    "inference_time_s": 0.21928489697165787,
+    "inference_per_sample_ms": 0.10964244848582894,
+    "classification_report": "              precision    recall  f1-score   support\n\n           0       0.87      0.90      0.88       982\n           1       0.90      0.87      0.88      1018\n\n    accuracy                           0.88      2000\n   macro avg       0.88      0.88      0.88      2000\nweighted avg       0.88      0.88      0.88      2000\n",
+    "avg_latency_ms": 0.10964244848582894,
+    "confusion_matrix": [
+      [
+        880,
+        102
+      ],
+      [
+        134,
+        884
+      ]
+    ]
+  },
+  {
+    "model": "LogisticRegression (TF-IDF bigrams)",
+    "accuracy": 0.887,
+    "f1": 0.8896484375,
+    "auc": 0.9528287165041474,
+    "train_time_s": 31.98886002181098,
+    "inference_time_s": 0.30390029097907245,
+    "inference_per_sample_ms": 0.15195014548953623,
+    "classification_report": "              precision    recall  f1-score   support\n\n           0       0.89      0.88      0.88       982\n           1       0.88      0.89      0.89      1018\n\n    accuracy                           0.89      2000\n   macro avg       0.89      0.89      0.89      2000\nweighted avg       0.89      0.89      0.89      2000\n",
+    "avg_latency_ms": 0.15195014548953623,
+    "confusion_matrix": [
+      [
+        863,
+        119
+      ],
+      [
+        107,
+        911
+      ]
+    ]
+  },
+  {
+    "model": "glm-5 (zero-shot)",
+    "accuracy": 0.98,
+    "f1": 0.979757085020243,
+    "auc": null,
+    "avg_latency_s": 51.845415277055,
+    "total_inference_time_s": 25922.7076385275,
+    "avg_latency_ms": 51845.415277055,
+    "n_samples": 500,
+    "classification_report": "              precision    recall  f1-score   support\n\n           0       0.98      0.98      0.98       253\n           1       0.98      0.98      0.98       247\n\n    accuracy                           0.98       500\n   macro avg       0.98      0.98      0.98       500\nweighted avg       0.98      0.98      0.98       500\n",
+    "confusion_matrix": [
+      [
+        248,
+        5
+      ],
+      [
+        5,
+        242
+      ]
+    ]
+  }
+]

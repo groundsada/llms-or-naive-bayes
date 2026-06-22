@@ -1,0 +1,90 @@
+{
+  "decision_n": 500,
+  "decision_flip": [
+    {
+      "labeled_examples": 50,
+      "model": "llm",
+      "reason": "labeled_examples 50 < decision-N 500",
+      "round_trip_ms": 373.6873749876395
+    },
+    {
+      "labeled_examples": 100,
+      "model": "llm",
+      "reason": "labeled_examples 100 < decision-N 500",
+      "round_trip_ms": 361.78404197562486
+    },
+    {
+      "labeled_examples": 250,
+      "model": "llm",
+      "reason": "labeled_examples 250 < decision-N 500",
+      "round_trip_ms": 356.4802919863723
+    },
+    {
+      "labeled_examples": 400,
+      "model": "llm",
+      "reason": "labeled_examples 400 < decision-N 500",
+      "round_trip_ms": 354.6772499976214
+    },
+    {
+      "labeled_examples": 500,
+      "model": "cnb",
+      "reason": "labeled_examples 500 >= decision-N 500",
+      "round_trip_ms": 352.75108300265856
+    },
+    {
+      "labeled_examples": 600,
+      "model": "cnb",
+      "reason": "labeled_examples 600 >= decision-N 500",
+      "round_trip_ms": 354.15887500857934
+    },
+    {
+      "labeled_examples": 1000,
+      "model": "cnb",
+      "reason": "labeled_examples 1000 >= decision-N 500",
+      "round_trip_ms": 360.30754100647755
+    },
+    {
+      "labeled_examples": 2000,
+      "model": "cnb",
+      "reason": "labeled_examples 2000 >= decision-N 500",
+      "round_trip_ms": 350.1334169995971
+    },
+    {
+      "labeled_examples": 5000,
+      "model": "cnb",
+      "reason": "labeled_examples 5000 >= decision-N 500",
+      "round_trip_ms": 353.4581249987241
+    }
+  ],
+  "latency_budget_override": {
+    "model": "cnb",
+    "reason": "latency budget 50ms < LLM ~2000ms",
+    "prediction": null,
+    "decision_n": 500,
+    "dry_run": true
+  },
+  "routing_overhead": {
+    "n": 200,
+    "mean_ms": 356.4747296049609,
+    "p50_ms": 354.4470419874415,
+    "p99_ms": 423.7617920152843,
+    "min_ms": 341.1780419992283,
+    "max_ms": 454.2883329850156
+  },
+  "cnb_inference_round_trip_ms": 595.4328750085551,
+  "selected_model_gauge": [
+    "textclassifier_selected_model{model=\"cnb\"} 1.0",
+    "textclassifier_selected_model{model=\"llm\"} 0.0"
+  ],
+  "server_side_decision_latency": {
+    "count": 211,
+    "sum_s": 0.0015189210535027087,
+    "mean_us": 7.198677978685823,
+    "note": "true routing overhead (server-side histogram); microbench round-trip includes geo-distributed port-forward RTT"
+  },
+  "server_side_requests_total": {
+    "cnb": 207,
+    "llm": 4
+  },
+  "cnb_inference_server_side_ms": 5.686390999471769
+}

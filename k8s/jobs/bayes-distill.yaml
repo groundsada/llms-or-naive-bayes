@@ -1,0 +1,396 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bayes-distill-script
+  namespace: mfsada
+data:
+  distill.py: |
+    """
+    Knowledge distillation experiment for PEARC26 paper.
+    Pipeline:
+      1. Train NB baseline (CPU)
+      2. Fine-tune OLMo-2-1B (LoRA) as teacher → collect soft labels on train set
+      3. Train DistilBERT student via KL divergence against teacher soft labels
+      4. Benchmark throughput: NB (CPU) vs DistilBERT (GPU) vs OLMo (GPU)
+      5. Report accuracy + throughput for all three
+    """
+    import json, os, time
+    import numpy as np
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+    from datasets import load_dataset
+    from functools import partial
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.naive_bayes import ComplementNB
+    from sklearn.metrics import accuracy_score, f1_score
+    from sklearn.pipeline import Pipeline
+    from torch.utils.data import DataLoader, Dataset
+    from transformers import (
+        AutoModelForCausalLM, AutoModelForSequenceClassification,
+        AutoTokenizer, get_linear_schedule_with_warmup
+    )
+    from peft import LoraConfig, get_peft_model
+    from tqdm import tqdm
+
+    OLMO_ID   = "allenai/OLMo-2-0425-1B-Instruct"
+    DISTIL_ID = "distilbert-base-uncased"
+    N_TRAIN   = 10000
+    N_TEST    = 2000
+    SEED      = 42
+    OUT_DIR   = "/results"
+    os.makedirs(OUT_DIR, exist_ok=True)
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
+    print(f"Device: {device} ({gpu_name})")
+
+    # ── Data ──────────────────────────────────────────────────────────────────
+    print("\nLoading AG News...")
+    ds = load_dataset("ag_news")
+    train_ds = ds["train"].shuffle(seed=SEED).select(range(N_TRAIN))
+    test_ds  = ds["test"].shuffle(seed=SEED).select(range(N_TEST))
+    X_train = [ex["text"]  for ex in train_ds]
+    y_train = [ex["label"] for ex in train_ds]
+    X_test  = [ex["text"]  for ex in test_ds]
+    y_test  = [ex["label"] for ex in test_ds]
+    NUM_LABELS = 4
+
+    # ── 1. NB baseline ────────────────────────────────────────────────────────
+    print("\n=== [1/4] Naive Bayes (CPU) ===")
+    nb = Pipeline([
+        ("tfidf", TfidfVectorizer(ngram_range=(1,2), max_features=100_000, sublinear_tf=True)),
+        ("clf",   ComplementNB()),
+    ])
+    nb.fit(X_train, y_train)
+    nb_preds = nb.predict(X_test)
+    nb_acc = accuracy_score(y_test, nb_preds)
+    nb_f1  = f1_score(y_test, nb_preds, average="weighted")
+
+    # NB throughput
+    N_TP = 5000
+    tp_texts = [ex["text"] for ex in ds["train"].select(range(N_TRAIN, N_TRAIN + N_TP))]
+    nb.predict(tp_texts[:64])  # warmup
+    t0 = time.perf_counter()
+    nb.predict(tp_texts)
+    nb_tput = N_TP / (time.perf_counter() - t0)
+    print(f"  Accuracy: {nb_acc:.4f} | F1: {nb_f1:.4f} | Throughput: {nb_tput:,.0f} samp/sec")
+
+    # ── 2. OLMo teacher: fine-tune + collect soft labels ─────────────────────
+    print("\n=== [2/4] OLMo-2-1B Teacher (LoRA fine-tune) ===")
+
+    class CausalLMClassifier(nn.Module):
+        def __init__(self, base, num_labels, hidden_size):
+            super().__init__()
+            self.model = base
+            self.classifier = nn.Linear(hidden_size, num_labels)
+            self.num_labels = num_labels
+        def forward(self, input_ids, attention_mask=None, labels=None):
+            out = self.model(input_ids=input_ids, attention_mask=attention_mask,
+                             output_hidden_states=True)
+            pooled = out.hidden_states[-1][:, -1, :].to(torch.float32)
+            logits = self.classifier(pooled)
+            loss = F.cross_entropy(logits, labels) if labels is not None else None
+            return loss, logits
+
+    class TextDataset(Dataset):
+        def __init__(self, texts, labels):
+            self.data = [{"text": t, "label": l} for t, l in zip(texts, labels)]
+        def __len__(self): return len(self.data)
+        def __getitem__(self, i): return self.data[i]
+
+    def collate_fn(batch, tokenizer, max_length):
+        texts  = [b["text"] for b in batch]
+        labels = torch.tensor([b["label"] for b in batch], dtype=torch.long)
+        enc = tokenizer(texts, truncation=True, max_length=max_length,
+                        padding=True, return_tensors="pt")
+        enc["labels"] = labels
+        return enc
+
+    olmo_tok = AutoTokenizer.from_pretrained(OLMO_ID, trust_remote_code=True)
+    if olmo_tok.pad_token is None: olmo_tok.pad_token = olmo_tok.eos_token
+    olmo_tok.padding_side = "left"
+
+    base = AutoModelForCausalLM.from_pretrained(
+        OLMO_ID, trust_remote_code=True,
+        dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
+        device_map="auto",
+    )
+    lora_cfg = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05,
+                          target_modules=["q_proj","v_proj","k_proj","o_proj"], bias="none")
+    base = get_peft_model(base, lora_cfg)
+    base.print_trainable_parameters()
+
+    teacher = CausalLMClassifier(base, NUM_LABELS, base.config.hidden_size).to(device)
+    cfn = partial(collate_fn, tokenizer=olmo_tok, max_length=128)
+    train_loader = DataLoader(TextDataset(X_train, y_train), batch_size=8,
+                              shuffle=True, collate_fn=cfn)
+    test_loader  = DataLoader(TextDataset(X_test,  y_test),  batch_size=16,
+                              shuffle=False, collate_fn=cfn)
+
+    EPOCHS = 3
+    total_steps = len(train_loader) * EPOCHS
+    opt = torch.optim.AdamW(teacher.parameters(), lr=2e-4, weight_decay=0.01)
+    sched = get_linear_schedule_with_warmup(opt, int(0.1*total_steps), total_steps)
+
+    for epoch in range(EPOCHS):
+        teacher.train()
+        total_loss = 0
+        for batch in tqdm(train_loader, desc=f"  OLMo epoch {epoch+1}"):
+            ids   = batch["input_ids"].to(device)
+            mask  = batch["attention_mask"].to(device)
+            lbls  = batch["labels"].to(device)
+            opt.zero_grad()
+            loss, _ = teacher(ids, mask, lbls)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(teacher.parameters(), 1.0)
+            opt.step(); sched.step()
+            total_loss += loss.item()
+        print(f"  Epoch {epoch+1} loss: {total_loss/len(train_loader):.4f}")
+
+    # OLMo test accuracy
+    teacher.eval()
+    all_preds, all_probs = [], []
+    with torch.no_grad():
+        for batch in test_loader:
+            ids  = batch["input_ids"].to(device)
+            mask = batch["attention_mask"].to(device)
+            _, logits = teacher(ids, mask)
+            probs = torch.softmax(logits.float(), dim=-1).cpu().numpy()
+            all_preds.extend(np.argmax(probs, axis=-1).tolist())
+            all_probs.extend(probs.tolist())
+    olmo_acc = accuracy_score(y_test, all_preds)
+    olmo_f1  = f1_score(y_test, all_preds, average="weighted")
+    print(f"  OLMo accuracy: {olmo_acc:.4f} | F1: {olmo_f1:.4f}")
+
+    # Collect soft labels on train set (for student training)
+    print("  Collecting soft labels on train set...")
+    train_loader_noshuffle = DataLoader(TextDataset(X_train, y_train), batch_size=16,
+                                        shuffle=False, collate_fn=cfn)
+    soft_labels = []
+    teacher.eval()
+    with torch.no_grad():
+        for batch in train_loader_noshuffle:
+            ids  = batch["input_ids"].to(device)
+            mask = batch["attention_mask"].to(device)
+            _, logits = teacher(ids, mask)
+            probs = torch.softmax(logits.float() / 2.0, dim=-1).cpu()  # T=2 temperature
+            soft_labels.append(probs)
+    soft_labels = torch.cat(soft_labels, dim=0)  # (N_TRAIN, NUM_LABELS)
+    print(f"  Soft labels shape: {soft_labels.shape}")
+
+    # OLMo throughput (pure GPU inference, pre-tokenized)
+    tp_texts_olmo = tp_texts
+    tp_batches = []
+    for i in range(0, N_TP, 8):
+        enc = olmo_tok(tp_texts_olmo[i:i+8], truncation=True, max_length=128,
+                       padding=True, return_tensors="pt")
+        tp_batches.append((enc["input_ids"].to(device), enc["attention_mask"].to(device)))
+    # warmup
+    for ids, mask in tp_batches[:8]: teacher(ids, mask)
+    if torch.cuda.is_available(): torch.cuda.synchronize()
+    t0 = time.perf_counter()
+    for ids, mask in tp_batches: teacher(ids, mask)
+    if torch.cuda.is_available(): torch.cuda.synchronize()
+    olmo_tput = N_TP / (time.perf_counter() - t0)
+    print(f"  OLMo throughput (bs=8): {olmo_tput:,.0f} samp/sec")
+
+    # Free OLMo from GPU
+    del teacher, base, tp_batches
+    if torch.cuda.is_available(): torch.cuda.empty_cache()
+
+    # ── 3. DistilBERT student ─────────────────────────────────────────────────
+    print("\n=== [3/4] DistilBERT Student (knowledge distillation) ===")
+
+    distil_tok = AutoTokenizer.from_pretrained(DISTIL_ID)
+    student = AutoModelForSequenceClassification.from_pretrained(
+        DISTIL_ID, num_labels=NUM_LABELS
+    ).to(device)
+
+    class SoftDataset(Dataset):
+        def __init__(self, texts, hard_labels, soft_labels):
+            self.texts = texts
+            self.hard  = hard_labels
+            self.soft  = soft_labels
+        def __len__(self): return len(self.texts)
+        def __getitem__(self, i):
+            return {"text": self.texts[i], "label": self.hard[i], "soft": self.soft[i]}
+
+    def collate_distil(batch, tokenizer):
+        texts  = [b["text"] for b in batch]
+        hard   = torch.tensor([b["label"] for b in batch], dtype=torch.long)
+        soft   = torch.stack([b["soft"] for b in batch])
+        enc = tokenizer(texts, truncation=True, max_length=128,
+                        padding=True, return_tensors="pt")
+        enc["labels"] = hard
+        enc["soft"]   = soft
+        return enc
+
+    cfn_d = partial(collate_distil, tokenizer=distil_tok)
+    student_train_loader = DataLoader(
+        SoftDataset(X_train, y_train, soft_labels),
+        batch_size=32, shuffle=True, collate_fn=cfn_d
+    )
+    student_test_loader = DataLoader(
+        TextDataset(X_test, y_test), batch_size=64, shuffle=False,
+        collate_fn=partial(collate_fn, tokenizer=distil_tok, max_length=128)
+    )
+
+    ALPHA = 0.7   # weight for KL distillation loss vs cross-entropy
+    T = 2.0
+    STUDENT_EPOCHS = 5
+    total_steps_s = len(student_train_loader) * STUDENT_EPOCHS
+    opt_s = torch.optim.AdamW(student.parameters(), lr=3e-5, weight_decay=0.01)
+    sched_s = get_linear_schedule_with_warmup(opt_s, int(0.1*total_steps_s), total_steps_s)
+
+    for epoch in range(STUDENT_EPOCHS):
+        student.train()
+        total_loss = 0
+        for batch in tqdm(student_train_loader, desc=f"  DistilBERT epoch {epoch+1}"):
+            ids   = batch["input_ids"].to(device)
+            mask  = batch["attention_mask"].to(device)
+            hard  = batch["labels"].to(device)
+            soft  = batch["soft"].to(device)
+            opt_s.zero_grad()
+            out    = student(input_ids=ids, attention_mask=mask)
+            logits = out.logits
+            # Hard label cross-entropy
+            ce_loss  = F.cross_entropy(logits, hard)
+            # KL divergence from teacher soft labels
+            log_p_s  = F.log_softmax(logits.float() / T, dim=-1)
+            kl_loss  = F.kl_div(log_p_s, soft.to(torch.float32), reduction="batchmean") * (T**2)
+            loss = ALPHA * kl_loss + (1 - ALPHA) * ce_loss
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(student.parameters(), 1.0)
+            opt_s.step(); sched_s.step()
+            total_loss += loss.item()
+        print(f"  Epoch {epoch+1} loss: {total_loss/len(student_train_loader):.4f}")
+
+    # DistilBERT accuracy
+    student.eval()
+    all_preds_d = []
+    with torch.no_grad():
+        for batch in student_test_loader:
+            ids  = batch["input_ids"].to(device)
+            mask = batch["attention_mask"].to(device)
+            out  = student(input_ids=ids, attention_mask=mask)
+            all_preds_d.extend(out.logits.argmax(dim=-1).cpu().tolist())
+    distil_acc = accuracy_score(y_test, all_preds_d)
+    distil_f1  = f1_score(y_test, all_preds_d, average="weighted")
+    print(f"  DistilBERT accuracy: {distil_acc:.4f} | F1: {distil_f1:.4f}")
+
+    # DistilBERT throughput (pre-tokenized)
+    print("  Benchmarking DistilBERT throughput...")
+    tp_batches_d = []
+    for bs in [64, 128, 256]:
+        batches = []
+        for i in range(0, N_TP, bs):
+            enc = distil_tok(tp_texts[i:i+bs], truncation=True, max_length=128,
+                             padding=True, return_tensors="pt")
+            batches.append((enc["input_ids"].to(device), enc["attention_mask"].to(device)))
+        # warmup
+        for ids, mask in batches[:4]: student(input_ids=ids, attention_mask=mask)
+        if torch.cuda.is_available(): torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        for ids, mask in batches: student(input_ids=ids, attention_mask=mask)
+        if torch.cuda.is_available(): torch.cuda.synchronize()
+        tput = N_TP / (time.perf_counter() - t0)
+        print(f"  DistilBERT bs={bs}: {tput:,.0f} samp/sec")
+        tp_batches_d.append({"batch_size": bs, "throughput": tput})
+
+    distil_tput_best = max(r["throughput"] for r in tp_batches_d)
+
+    # ── 4. Summary ────────────────────────────────────────────────────────────
+    print(f"\n{'='*70}")
+    print(f"{'Model':<35} {'Accuracy':>9} {'F1':>7} {'Throughput':>14} {'vs NB':>7}")
+    print(f"{'-'*70}")
+    print(f"{'ComplementNB (CPU)':<35} {nb_acc:>9.4f} {nb_f1:>7.4f} {nb_tput:>13,.0f} {'1.00x':>7}")
+    print(f"{'DistilBERT (distilled, GPU)':<35} {distil_acc:>9.4f} {distil_f1:>7.4f} {distil_tput_best:>13,.0f} {distil_tput_best/nb_tput:>6.2f}x")
+    print(f"{'OLMo-2-1B LoRA (GPU, bs=8)':<35} {olmo_acc:>9.4f} {olmo_f1:>7.4f} {olmo_tput:>13,.0f} {olmo_tput/nb_tput:>6.2f}x")
+    print(f"{'='*70}")
+
+    results = {
+        "gpu": gpu_name,
+        "nb_cpu":     {"accuracy": nb_acc,    "f1": nb_f1,    "throughput": nb_tput},
+        "distilbert": {"accuracy": distil_acc, "f1": distil_f1,
+                       "throughput_by_bs": tp_batches_d, "throughput_best": distil_tput_best},
+        "olmo_lora":  {"accuracy": olmo_acc,   "f1": olmo_f1,  "throughput_bs8": olmo_tput},
+    }
+    with open(f"{OUT_DIR}/distillation_results.json", "w") as f:
+        json.dump(results, f, indent=2)
+    print(f"Saved to {OUT_DIR}/distillation_results.json")
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bayes-distill
+  namespace: mfsada
+  labels:
+    app: bayes-benchmark
+    task: distill
+spec:
+  ttlSecondsAfterFinished: 86400
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app: bayes-benchmark
+        task: distill
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: distill
+          image: pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+          command:
+            - /bin/bash
+            - -c
+            - |
+              pip install -q transformers>=4.47.0 datasets scikit-learn accelerate peft
+              python /scripts/distill.py
+          env:
+            - name: HF_HOME
+              value: /tmp/hf_cache
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: PYTORCH_CUDA_ALLOC_CONF
+              value: "expandable_segments:True"
+          resources:
+            requests:
+              memory: "24Gi"
+              cpu: "4"
+              nvidia.com/gpu: "1"
+            limits:
+              memory: "32Gi"
+              cpu: "5"
+              nvidia.com/gpu: "1"
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+            - name: results
+              mountPath: /results
+            - name: hf-cache
+              mountPath: /tmp/hf_cache
+      volumes:
+        - name: scripts
+          configMap:
+            name: bayes-distill-script
+        - name: results
+          emptyDir: {}
+        - name: hf-cache
+          emptyDir:
+            sizeLimit: 15Gi
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: nvidia.com/gpu.product
+                    operator: In
+                    values:
+                      - NVIDIA-A100-SXM4-80GB
+                      - Tesla-V100-SXM2-32GB
+      tolerations:
+        - key: "nvidia.com/gpu"
+          operator: "Exists"
+          effect: "NoSchedule"

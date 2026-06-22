@@ -1,0 +1,54 @@
+{
+  "dataset": "ag_news",
+  "n_test": 500,
+  "llm_model": "qwen3-small",
+  "nb_only_acc": 0.856,
+  "llm_only_acc": 0.888,
+  "cascade": [
+    {
+      "tau": 0.0,
+      "accuracy": 0.856,
+      "escalation_frac": 0.0
+    },
+    {
+      "tau": 0.5,
+      "accuracy": 0.896,
+      "escalation_frac": 0.238
+    },
+    {
+      "tau": 0.6,
+      "accuracy": 0.888,
+      "escalation_frac": 0.39
+    },
+    {
+      "tau": 0.7,
+      "accuracy": 0.89,
+      "escalation_frac": 0.554
+    },
+    {
+      "tau": 0.8,
+      "accuracy": 0.89,
+      "escalation_frac": 0.714
+    },
+    {
+      "tau": 0.9,
+      "accuracy": 0.888,
+      "escalation_frac": 0.892
+    },
+    {
+      "tau": 0.95,
+      "accuracy": 0.888,
+      "escalation_frac": 0.962
+    },
+    {
+      "tau": 0.99,
+      "accuracy": 0.888,
+      "escalation_frac": 0.986
+    },
+    {
+      "tau": 1.0,
+      "accuracy": 0.888,
+      "escalation_frac": 1.0
+    }
+  ]
+}

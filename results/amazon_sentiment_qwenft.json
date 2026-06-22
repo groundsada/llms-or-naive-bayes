@@ -1,0 +1,25 @@
+{
+  "model": "Qwen/Qwen3-8B (LoRA discriminative head)",
+  "dataset": "amazon_sentiment",
+  "n_labels": 2,
+  "accuracy": 0.9715,
+  "f1": 0.9715022445012532,
+  "n_eval": 2000,
+  "avg_latency_ms": 90.70641412958503,
+  "throughput_samples_per_sec": 11.024578687140908,
+  "confusion_matrix": [
+    [
+      964,
+      18
+    ],
+    [
+      39,
+      979
+    ]
+  ],
+  "classification_report": "              precision    recall  f1-score   support\n\n           0       0.96      0.98      0.97       982\n           1       0.98      0.96      0.97      1018\n\n    accuracy                           0.97      2000\n   macro avg       0.97      0.97      0.97      2000\nweighted avg       0.97      0.97      0.97      2000\n",
+  "label_list": [
+    "0",
+    "1"
+  ]
+}

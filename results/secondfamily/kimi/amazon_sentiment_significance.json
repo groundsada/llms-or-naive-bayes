@@ -1,0 +1,50 @@
+[
+  {
+    "model_a": "ComplementNB",
+    "model_b": "LogisticRegression",
+    "acc_a": 0.886,
+    "acc_b": 0.9,
+    "acc_diff_a_minus_b": -0.014000000000000012,
+    "bootstrap_ci": [
+      -0.038000000000000034,
+      0.010000000000000009
+    ],
+    "mcnemar_stat": 0.972972972972973,
+    "mcnemar_p": 0.32393984559853134,
+    "discordant_a_right_b_wrong": 15,
+    "discordant_b_right_a_wrong": 22,
+    "significant": false
+  },
+  {
+    "model_a": "ComplementNB",
+    "model_b": "kimi-zeroshot",
+    "acc_a": 0.886,
+    "acc_b": 0.978,
+    "acc_diff_a_minus_b": -0.09199999999999997,
+    "bootstrap_ci": [
+      -0.122,
+      -0.06399999999999995
+    ],
+    "mcnemar_stat": 36.160714285714285,
+    "mcnemar_p": 1.8169674900922531e-09,
+    "discordant_a_right_b_wrong": 5,
+    "discordant_b_right_a_wrong": 51,
+    "significant": true
+  },
+  {
+    "model_a": "LogisticRegression",
+    "model_b": "kimi-zeroshot",
+    "acc_a": 0.9,
+    "acc_b": 0.978,
+    "acc_diff_a_minus_b": -0.07799999999999996,
+    "bootstrap_ci": [
+      -0.10599999999999998,
+      -0.05195000000000066
+    ],
+    "mcnemar_stat": 28.313725490196077,
+    "mcnemar_p": 1.0316191826906588e-07,
+    "discordant_a_right_b_wrong": 6,
+    "discordant_b_right_a_wrong": 45,
+    "significant": true
+  }
+]

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: text-classifier-operator
+description: Routes text-classification requests between Naive Bayes and an LLM by the decision-line thresholds (PEARC '26).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

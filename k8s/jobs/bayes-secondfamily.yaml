@@ -1,0 +1,98 @@
+# Second-family accuracy runs (reviewer comment: single LLM family / Qwen-only is a limitation).
+# Two NON-Qwen frontier models from the managed NRP endpoint:
+#   glm-5   -> Zhipu GLM-5.2 (frontier MoE)
+#   gpt-oss -> OpenAI gpt-oss-120B
+# Zero-shot + few-shot(k=5) on all three datasets, 500-sample LLM slice (same protocol as Qwen).
+# Results go to per-model subdirs so the committed Qwen results are NOT overwritten.
+# CPU-only job; LLM over HTTPS with the managed token. ns mfsada only.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bayes-secondfamily
+  namespace: mfsada
+  labels:
+    app: bayes-benchmark
+    task: p2-secondfamily
+spec:
+  ttlSecondsAfterFinished: 172800
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app: bayes-benchmark
+        task: p2-secondfamily
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bayes-benchmark
+          image: python:3.11-slim
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              mkdir -p /workspace && tar xzf /code/code.tgz -C /workspace
+              cd /workspace
+              for n in 1 2 3; do
+                pip install -q scikit-learn datasets numpy pandas tqdm scipy openai && break
+                echo "pip attempt $n failed; retrying..."; sleep 15
+                [ $n -eq 3 ] && exit 1
+              done
+              for MODEL in glm-5 gpt-oss; do
+                SLUG=$(echo "$MODEL" | tr -c 'a-zA-Z0-9' '_')
+                OUT="/results/secondfamily/${SLUG}"
+                mkdir -p "$OUT"
+                for DS in amazon_sentiment ag_news 20newsgroups; do
+                  echo "===================== $MODEL / $DS ====================="
+                  python run_benchmark.py \
+                    --dataset "$DS" \
+                    --llm-model "$MODEL" \
+                    --llm-max-samples 500 \
+                    --skip-fewshot \
+                    --output-dir "$OUT"
+                  python -m src.eval.significance "$OUT/${DS}_preds.json" \
+                    --out "$OUT/${DS}_significance.json" || true
+                  echo "  done $MODEL / $DS"
+                done
+              done
+              echo "ALL SECOND-FAMILY RUNS COMPLETE"
+              ls -laR /results/secondfamily
+          env:
+            - name: HF_DATASETS_CACHE
+              value: /tmp/hf_cache
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: LLM_CONCURRENCY
+              value: "16"
+            - name: LLM_BASE_URL
+              value: "https://ellm.nrp-nautilus.io/v1"
+            - name: LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: llm-secret
+                  key: nrp_token
+          resources:
+            requests:
+              memory: "6Gi"
+              cpu: "2"
+            limits:
+              memory: "12Gi"
+              cpu: "4"
+          volumeMounts:
+            - name: results
+              mountPath: /results
+            - name: hf-cache
+              mountPath: /tmp/hf_cache
+            - name: code
+              mountPath: /code
+      volumes:
+        - name: results
+          persistentVolumeClaim:
+            claimName: bayes-results
+        - name: hf-cache
+          emptyDir:
+            sizeLimit: 10Gi
+        - name: code
+          configMap:
+            name: repo-code

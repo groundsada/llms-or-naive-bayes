@@ -1,0 +1,54 @@
+{
+  "dataset": "20newsgroups",
+  "n_test": 500,
+  "llm_model": "qwen3-small",
+  "nb_only_acc": 0.718,
+  "llm_only_acc": 0.714,
+  "cascade": [
+    {
+      "tau": 0.0,
+      "accuracy": 0.718,
+      "escalation_frac": 0.0
+    },
+    {
+      "tau": 0.5,
+      "accuracy": 0.714,
+      "escalation_frac": 0.992
+    },
+    {
+      "tau": 0.6,
+      "accuracy": 0.714,
+      "escalation_frac": 0.998
+    },
+    {
+      "tau": 0.7,
+      "accuracy": 0.714,
+      "escalation_frac": 1.0
+    },
+    {
+      "tau": 0.8,
+      "accuracy": 0.714,
+      "escalation_frac": 1.0
+    },
+    {
+      "tau": 0.9,
+      "accuracy": 0.714,
+      "escalation_frac": 1.0
+    },
+    {
+      "tau": 0.95,
+      "accuracy": 0.714,
+      "escalation_frac": 1.0
+    },
+    {
+      "tau": 0.99,
+      "accuracy": 0.714,
+      "escalation_frac": 1.0
+    },
+    {
+      "tau": 1.0,
+      "accuracy": 0.714,
+      "escalation_frac": 1.0
+    }
+  ]
+}

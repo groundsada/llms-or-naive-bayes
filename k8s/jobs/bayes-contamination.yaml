@@ -1,0 +1,99 @@
+# Low-contamination control (reviewer A3): the Amazon zero-shot headline (98%) is on a
+# canonical benchmark with "high pre-training overlap", so the zero-data LLM win may be
+# memorization. We re-run the IDENTICAL protocol on a domain-specific sentiment task that
+# is not a canonical benchmark and whose labels (financial bearish/bullish/neutral) are not
+# recoverable from surface words: zeroshot/twitter-financial-news-sentiment.
+# Models mirror the Amazon table: CNB+LR (full val), qwen3-small(27B) zero+few-shot, qwen3(397B) frontier.
+# 500-sample LLM slice, temperature 0. ns mfsada only; LLM over HTTPS with the managed token.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bayes-contamination
+  namespace: mfsada
+  labels:
+    app: bayes-benchmark
+    task: a3-contamination
+spec:
+  ttlSecondsAfterFinished: 172800
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app: bayes-benchmark
+        task: a3-contamination
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bayes-benchmark
+          image: python:3.11-slim
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              mkdir -p /workspace && tar xzf /code/code.tgz -C /workspace
+              cd /workspace
+              for n in 1 2 3; do
+                pip install -q scikit-learn datasets numpy pandas tqdm scipy openai && break
+                echo "pip attempt $n failed; retrying..."; sleep 15
+                [ $n -eq 3 ] && exit 1
+              done
+              DS=finance_sentiment
+              echo "===================== A3 contamination control / $DS ====================="
+              python run_benchmark.py \
+                --dataset "$DS" \
+                --llm-model qwen3-small \
+                --frontier --frontier-model qwen3 \
+                --llm-max-samples 500 \
+                --full \
+                --output-dir /results
+              python -m src.eval.significance "/results/${DS}_preds.json" \
+                --out "/results/${DS}_significance.json" || true
+              echo "A3 CONTAMINATION RUN COMPLETE"
+              echo "--- results ---"; cat "/results/${DS}_results.json"
+          env:
+            - name: HF_DATASETS_CACHE
+              value: /tmp/hf_cache
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: LLM_CONCURRENCY
+              value: "16"
+            - name: LLM_BASE_URL
+              value: "https://ellm.nrp-nautilus.io/v1"
+            - name: LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: llm-secret
+                  key: nrp_token
+            - name: LLM_BASE_URL_FRONTIER
+              value: "https://ellm.nrp-nautilus.io/v1"
+            - name: LLM_API_KEY_FRONTIER
+              valueFrom:
+                secretKeyRef:
+                  name: llm-secret
+                  key: nrp_token
+          resources:
+            requests:
+              memory: "6Gi"
+              cpu: "2"
+            limits:
+              memory: "12Gi"
+              cpu: "4"
+          volumeMounts:
+            - name: results
+              mountPath: /results
+            - name: hf-cache
+              mountPath: /tmp/hf_cache
+            - name: code
+              mountPath: /code
+      volumes:
+        - name: results
+          persistentVolumeClaim:
+            claimName: bayes-results
+        - name: hf-cache
+          emptyDir:
+            sizeLimit: 10Gi
+        - name: code
+          configMap:
+            name: repo-code
